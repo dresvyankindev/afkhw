@@ -31,9 +31,6 @@ android/app/release/
 # Локальные вспомогательные скрипты с путями этой машины
 afkhw-screen-check.cjs
 
-# Отдельный проект с 3D-моделью (не относится к AFKHW)
-MakimaAnime/
-
 # OS / IDE
 .DS_Store
 Thumbs.db
