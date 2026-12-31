@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Четырёхлучевая «искра» (ИИ-агент) -->
+    <path
+        android:fillColor="#9DB1FF"
+        android:pathData="M54,28 C56.5,44 64,51.5 80,54 C64,56.5 56.5,64 54,80 C51.5,64 44,56.5 28,54 C44,51.5 51.5,44 54,28 Z" />
+    <!-- Маленькая искра рядом -->
+    <path
+        android:fillColor="#6EE7C8"
+        android:pathData="M74,30 C75,36 78,39 84,40 C78,41 75,44 74,50 C73,44 70,41 64,40 C70,39 73,36 74,30 Z" />
+</vector>

@@ -1,0 +1,14 @@
+{
+  "name": "afkhw",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AFKHW — учебный помощник: ЭПОС + ИИ-агент (Android) и скрипты сбора данных",
+  "scripts": {
+    "epos:login": "node scripts/epos/login.mjs",
+    "epos:sync": "node scripts/epos/sync.mjs",
+    "epos:test": "node --test scripts/epos/test/epos.test.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
