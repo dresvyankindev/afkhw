@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.feature.homework
 
 import com.afkhw.study.data.Homework
 import com.afkhw.study.data.HomeworkAttachment

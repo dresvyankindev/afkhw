@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.feature.grades
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -14,9 +14,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,15 +30,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.afkhw.study.AppViewModel
+import com.afkhw.study.core.ui.EmptyState
+import com.afkhw.study.core.ui.RoundIconButton
+import com.afkhw.study.core.ui.SurfaceCard
+import com.afkhw.study.core.ui.gradeColor
 import com.afkhw.study.data.Dates
 import com.afkhw.study.data.Mark
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun GradesScreen(vm: AppViewModel) {
+fun GradesScreen(vm: GradesViewModel, onOpenSettings: (String?) -> Unit) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
+    val hasSession by vm.hasSession.collectAsStateWithLifecycle()
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
     val marks = remember(snapshot) { snapshot?.days?.values?.flatMap { it.marks }.orEmpty() }
     val groups = remember(marks) {
         marks.groupBy { it.subject.ifBlank { "Без предмета" } }.toList().sortedBy { it.first.lowercase() }
@@ -40,28 +51,52 @@ fun GradesScreen(vm: AppViewModel) {
     val allNums = remember(marks) { marks.mapNotNull { it.value.trim().toDoubleOrNull() } }
     val ru = remember { Locale.forLanguageTag("ru") }
 
+    PullToRefreshBox(
+        isRefreshing = syncing,
+        onRefresh = { if (hasSession) vm.sync() },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Оценки", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Из ЭПОС · примерно за последние два месяца",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Оценки", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        "Из ЭПОС · примерно за последние два месяца",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                RoundIconButton(
+                    icon = Icons.Rounded.Settings,
+                    contentDescription = "Настройки",
+                    onClick = { onOpenSettings(null) },
+                    container = MaterialTheme.colorScheme.surface,
+                    outlined = true,
+                )
+            }
         }
         if (marks.isEmpty()) {
             item {
-                SurfaceCard {
-                    Text("Оценок пока нет", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Они появятся здесь после синхронизации с ЭПОС.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (hasSession) {
+                    EmptyState(
+                        icon = Icons.Rounded.School,
+                        title = "Оценок пока нет",
+                        text = "Они появятся здесь после синхронизации с ЭПОС.",
+                        actionLabel = "Обновить",
+                        onAction = { vm.sync() },
+                    )
+                } else {
+                    EmptyState(
+                        icon = Icons.Rounded.School,
+                        title = "Оценок пока нет",
+                        text = "Подключите ЭПОС в настройках — оценки подтянутся автоматически.",
+                        actionLabel = "Открыть настройки",
+                        onAction = { onOpenSettings("EPOS") },
                     )
                 }
             }
@@ -94,6 +129,7 @@ fun GradesScreen(vm: AppViewModel) {
             }
             items(groups, key = { it.first }) { (subject, list) -> SubjectCard(subject, list) }
         }
+    }
     }
 }
 

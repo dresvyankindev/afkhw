@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.feature.auth
 
 import android.annotation.SuppressLint
 import android.net.Uri
@@ -32,7 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.afkhw.study.AppViewModel
+import com.afkhw.study.core.ui.Bg
 import com.afkhw.study.data.EposCookies
 import com.afkhw.study.data.EposDefaults
 import kotlinx.coroutines.delay
@@ -47,7 +47,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun LoginScreen(vm: AppViewModel, onClose: () -> Unit) {
+fun LoginScreen(onCookies: (String) -> Unit, onClose: () -> Unit) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var status by remember { mutableStateOf("Войдите через ЕСИА — логин, пароль и код подтверждения вводятся только на этом экране") }
     val finished = remember { AtomicBoolean(false) }
@@ -58,7 +58,7 @@ fun LoginScreen(vm: AppViewModel, onClose: () -> Unit) {
         if (!EposCookies.hasSession(raw)) return false
         if (finished.compareAndSet(false, true)) {
             CookieManager.getInstance().flush()
-            vm.onEposCookies(raw)
+            onCookies(raw)
             onClose()
         }
         return true

@@ -1,4 +1,4 @@
-package com.afkhw.study
+package com.afkhw.study.feature.agent
 
 import android.app.Application
 import android.net.Uri
@@ -6,6 +6,9 @@ import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.afkhw.study.ChatItem
+import com.afkhw.study.ChatItems
+import com.afkhw.study.StudyApp
 import com.afkhw.study.agent.AgentLoop
 import com.afkhw.study.agent.AgentMsg
 import com.afkhw.study.agent.AssistantMsg
@@ -15,31 +18,22 @@ import com.afkhw.study.agent.HomeworkFileHost
 import com.afkhw.study.agent.LlmClients
 import com.afkhw.study.agent.LlmException
 import com.afkhw.study.agent.LocalToolHost
-import com.afkhw.study.agent.ProviderConfig
-import com.afkhw.study.agent.ProviderKind
 import com.afkhw.study.agent.SystemMsg
 import com.afkhw.study.agent.SystemPrompt
-import com.afkhw.study.agent.ToolResultMsg
 import com.afkhw.study.agent.UserMsg
 import com.afkhw.study.agent.VisionSupport
 import com.afkhw.study.books.Textbook
+import com.afkhw.study.core.SettingsUiState
 import com.afkhw.study.data.Conversation
-import com.afkhw.study.data.EposException
-import com.afkhw.study.data.HomeworkAttachment
 import com.afkhw.study.data.Prefs
-import com.afkhw.study.data.TaskItem
 import com.afkhw.study.voice.Deepgram
 import com.afkhw.study.voice.VoiceRecorder
-import com.afkhw.study.work.SyncWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.time.YearMonth
-
-/** Элемент ленты чата для отображения объявлен в ChatItem.kt (чистый Kotlin, тестируется на JVM). */
 
 data class AgentUiState(
     val items: List<ChatItem> = emptyList(),
@@ -53,20 +47,6 @@ data class AgentUiState(
     val attaching: Boolean = false,
 )
 
-data class SettingsUiState(
-    val kind: ProviderKind = ProviderKind.OPENAI,
-    val config: ProviderConfig = ProviderConfig(),
-    val apiKey: String = "",
-    val modelsLoading: Boolean = false,
-    val modelsError: String? = null,
-    val info: String? = null,
-    val searchKey: String = "",
-    /** Ключ Deepgram для голосового ввода. */
-    val voiceKey: String = "",
-    /** Свои инструкции агенту (как общаться). */
-    val instructions: String = "",
-)
-
 /** Состояние голосового ввода в чате. */
 sealed interface VoiceState {
     data object Idle : VoiceState
@@ -74,71 +54,22 @@ sealed interface VoiceState {
     data object Transcribing : VoiceState
 }
 
-class AppViewModel(app: Application) : AndroidViewModel(app) {
+/** Чат с агентом: диалог, вложения, голосовой ввод и библиотека учебников. */
+class AgentViewModel(app: Application) : AndroidViewModel(app) {
     private val container = (app as StudyApp).container
     private val repo = container.repo
     private val prefs = container.prefs
     private val secure = container.secure
 
-    // --- ЭПОС ---
-    val snapshot = repo.snapshot
-    val hasSession = repo.hasSession
-    val syncing = repo.syncing
-    val lastSyncAt = repo.lastSyncAt
+    /** Настройки провайдера и ключей (те же, что на экране «Настройки»). */
+    val settings: StateFlow<SettingsUiState> = container.settings.settings
 
-    suspend fun homeworkMonth(month: YearMonth) = repo.homeworkMonth(month)
+    // ---- Агент ----
 
-    private val _syncError = MutableStateFlow<String?>(null)
-    val syncError: StateFlow<String?> = _syncError
-
-    private val _syncInfo = MutableStateFlow<String?>(null)
-    val syncInfo: StateFlow<String?> = _syncInfo
-
-    // --- Задачи ---
-    val tasks: StateFlow<List<TaskItem>> = repo.tasks
-
-    // --- Настройки ---
-    private val _settings = MutableStateFlow(loadSettings())
-    val settings: StateFlow<SettingsUiState> = _settings
-
-    private val _autoSync = MutableStateFlow(prefs.autoSync)
-    val autoSync: StateFlow<Boolean> = _autoSync
-
-    // --- Агент ---
     private val _agent = MutableStateFlow(
         AgentUiState(items = ChatItems.fromHistory(repo.activeMessages), history = repo.archive.value.history, activeId = repo.archive.value.activeId)
     )
     val agent: StateFlow<AgentUiState> = _agent
-
-    private fun loadSettings(): SettingsUiState {
-        val kind = prefs.providerKind
-        return SettingsUiState(
-            kind = kind,
-            config = prefs.config(kind),
-            apiKey = secure.get(prefs.apiKeyName(kind)) ?: "",
-            searchKey = secure.get(Prefs.KEY_SEARCH_TAVILY) ?: "",
-            voiceKey = secure.get(Prefs.KEY_DEEPGRAM) ?: "",
-            instructions = prefs.customInstructions,
-        )
-    }
-
-    fun updateSearchKey(key: String) {
-        secure.put(Prefs.KEY_SEARCH_TAVILY, key.trim())
-        _settings.value = _settings.value.copy(searchKey = key)
-    }
-
-    fun updateVoiceKey(key: String) {
-        val v = key.trim()
-        secure.put(Prefs.KEY_DEEPGRAM, v.ifEmpty { null })
-        _settings.value = _settings.value.copy(voiceKey = key)
-    }
-
-    /** Свои инструкции агенту: сохраняются сразу при вводе (до 2000 символов). */
-    fun updateInstructions(text: String) {
-        val t = text.take(Prefs.MAX_INSTRUCTIONS)
-        prefs.customInstructions = t
-        _settings.value = _settings.value.copy(instructions = t)
-    }
 
     // ---- Учебники ----
 
@@ -234,139 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
     }
 
-    // ---- Вложения домашних заданий ЭПОС ----
-
-    private val _attachmentBusy = MutableStateFlow<Set<String>>(emptySet())
-    val attachmentBusy: StateFlow<Set<String>> = _attachmentBusy
-
-    fun attachmentKey(att: HomeworkAttachment): String = "${att.id ?: att.url ?: att.name}"
-
-    /** Скачать вложение ДЗ в «Загрузки/AFKHW» и открыть. */
-    fun downloadEposAttachment(att: HomeworkAttachment, onDone: (ok: Boolean, message: String, file: File?) -> Unit) {
-        val key = attachmentKey(att)
-        if (key in _attachmentBusy.value) return
-        _attachmentBusy.value = _attachmentBusy.value + key
-        viewModelScope.launch {
-            try {
-                val (file, where) = repo.saveHomeworkAttachment(att)
-                _attachmentBusy.value = _attachmentBusy.value - key
-                onDone(true, "Сохранено: $where", file)
-            } catch (e: Exception) {
-                _attachmentBusy.value = _attachmentBusy.value - key
-                onDone(false, e.message ?: "Не удалось скачать вложение", null)
-            }
-        }
-    }
-
-    // ================= ЭПОС =================
-
-    fun sync(showInfo: Boolean = true) {
-        if (repo.syncing.value) return
-        viewModelScope.launch {
-            _syncError.value = null
-            _syncInfo.value = null
-            try {
-                val res = repo.sync()
-                if (showInfo) _syncInfo.value = "Обновлено: уроков ${res.lessons}, ДЗ ${res.homeworks}, оценок ${res.marks}"
-            } catch (e: EposException) {
-                _syncError.value = e.message ?: "Ошибка ЭПОС"
-            } catch (e: Exception) {
-                _syncError.value = "Не удалось обновить: ${e.message ?: e.javaClass.simpleName}"
-            }
-        }
-    }
-
-    /** Вызывается после входа через ЕСИА в WebView. */
-    fun onEposCookies(cookieHeader: String) {
-        repo.saveSession(cookieHeader)
-        sync()
-    }
-
-    fun logoutEpos() {
-        repo.logout()
-        _syncError.value = null
-        _syncInfo.value = null
-    }
-
-    fun setAutoSync(enabled: Boolean) {
-        prefs.autoSync = enabled
-        _autoSync.value = enabled
-        SyncWorker.setEnabled(getApplication(), enabled)
-    }
-
-    // ================= Задачи =================
-
-    fun addTask(title: String, date: String?, subject: String?) {
-        if (title.isBlank()) return
-        repo.addTask(title, date, subject)
-    }
-
-    fun toggleTask(id: String) {
-        val t = repo.tasks.value.firstOrNull { it.id == id } ?: return
-        repo.setTaskDone(id, !t.done)
-    }
-
-    fun deleteTask(id: String) {
-        repo.deleteTask(id)
-    }
-
-    // ================= Настройки ИИ =================
-
-    fun selectProvider(kind: ProviderKind) {
-        prefs.providerKind = kind
-        _settings.value = _settings.value.copy(
-            kind = kind,
-            config = prefs.config(kind),
-            apiKey = secure.get(prefs.apiKeyName(kind)) ?: "",
-            modelsLoading = false,
-            modelsError = null,
-            info = null,
-        )
-    }
-
-    fun updateBaseUrl(url: String) = saveConfig(_settings.value.config.copy(baseUrl = url))
-
-    fun updateModel(model: String) = saveConfig(_settings.value.config.copy(model = model))
-
-    fun updateApiKey(key: String) {
-        secure.put(prefs.apiKeyName(_settings.value.kind), key)
-        _settings.value = _settings.value.copy(apiKey = key)
-    }
-
-    private fun saveConfig(config: ProviderConfig) {
-        prefs.saveConfig(config)
-        _settings.value = _settings.value.copy(config = config)
-    }
-
-    fun refreshModels() {
-        if (_settings.value.modelsLoading) return
-        if (_settings.value.apiKey.isBlank()) {
-            _settings.value = _settings.value.copy(modelsError = "Сначала укажите API-ключ", info = null)
-            return
-        }
-        viewModelScope.launch {
-            _settings.value = _settings.value.copy(modelsLoading = true, modelsError = null, info = null)
-            try {
-                val s = _settings.value
-                val client = LlmClients.create(s.config, s.apiKey, container.http)
-                val models = withContext(Dispatchers.IO) { client.listModels() }
-                val cur = _settings.value
-                val newConfig = cur.config.copy(models = models)
-                prefs.saveConfig(newConfig)
-                _settings.value = cur.copy(
-                    config = newConfig,
-                    modelsLoading = false,
-                    modelsError = null,
-                    info = if (models.isEmpty()) "Список моделей пуст — введите название вручную" else "Доступно моделей: ${models.size}",
-                )
-            } catch (e: Exception) {
-                val cur = _settings.value
-                _settings.value = cur.copy(modelsLoading = false, modelsError = e.message ?: "Не удалось загрузить модели")
-            }
-        }
-    }
-
-    // ================= Агент =================
+    // ---- Сообщения ----
 
     fun sendMessage(text: String) {
         val msg = text.trim()
@@ -374,7 +173,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val pending = state.attachments
         if (state.busy || (msg.isEmpty() && pending.isEmpty())) return
 
-        val s = _settings.value
+        val s = settings.value
         val apiKey = s.apiKey
         if (apiKey.isBlank() || s.config.model.isBlank()) {
             _agent.value = state.copy(
@@ -541,7 +340,5 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val MAX_CHAT_FILE_BYTES = 30L * 1024 * 1024
-
-        fun toolLabel(name: String): String = ChatItems.toolLabel(name)
     }
 }

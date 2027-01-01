@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.feature.homework
 
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -26,16 +26,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +49,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,7 +69,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.afkhw.study.AppViewModel
+import com.afkhw.study.core.markdown.InlineMarkdownText
+import com.afkhw.study.core.ui.EmptyHint
+import com.afkhw.study.core.ui.EmptyState
+import com.afkhw.study.core.ui.ErrorC
+import com.afkhw.study.core.ui.ErrorContainerC
+import com.afkhw.study.core.ui.OnErrorContainerC
+import com.afkhw.study.core.ui.PrimaryC
+import com.afkhw.study.core.ui.PrimaryContainerC
+import com.afkhw.study.core.ui.RoundIconButton
+import com.afkhw.study.core.ui.SecondaryC
+import com.afkhw.study.core.ui.SectionTitle
+import com.afkhw.study.core.ui.Surface2
+import com.afkhw.study.core.ui.SurfaceCard
+import com.afkhw.study.core.ui.Tag
+import com.afkhw.study.core.ui.TertiaryC
+import com.afkhw.study.core.ui.lastSyncLine
 import com.afkhw.study.data.Dates
 import com.afkhw.study.data.EcLesson
 import com.afkhw.study.data.EposSnapshot
@@ -79,8 +100,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TomorrowScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
+fun TomorrowScreen(vm: HomeworkViewModel, onOpenSettings: (String?) -> Unit) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val tasks by vm.tasks.collectAsStateWithLifecycle()
     val syncing by vm.syncing.collectAsStateWithLifecycle()
@@ -158,6 +180,14 @@ fun TomorrowScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
+        PullToRefreshBox(
+            isRefreshing = if (calendar) monthBusy else syncing,
+            onRefresh = {
+                if (!hasSession) return@PullToRefreshBox
+                if (calendar) request++ else vm.sync()
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
@@ -181,6 +211,7 @@ fun TomorrowScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
                         if (calendar && (selected < today || selected > today.plusDays(7))) selectedYmd = todayYmd
                         calendar = !calendar
                     },
+                    onOpenSettings = { onOpenSettings(null) },
                 )
             }
             item {
@@ -196,31 +227,28 @@ fun TomorrowScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
 
             if (!hasSession) {
                 item {
-                    SurfaceCard {
-                        Text("Подключите ЭПОС", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Войдите через ЕСИА — приложение загрузит расписание, домашние задания и оценки. Данные останутся только на этом устройстве.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                            Text("Открыть настройки")
-                        }
-                    }
+                    EmptyState(
+                        icon = Icons.Rounded.Login,
+                        title = "Подключите ЭПОС",
+                        text = "Войдите через ЕСИА — приложение загрузит расписание, домашние задания и оценки. Данные останутся только на этом устройстве.",
+                        actionLabel = "Открыть настройки",
+                        onAction = { onOpenSettings("EPOS") },
+                    )
                 }
             } else {
                 val error = if (calendar) monthError else syncError
                 if (error != null) {
                     item {
                         Surface(color = ErrorContainerC, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
+                            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
                                 Text(error, style = MaterialTheme.typography.bodyMedium, color = OnErrorContainerC)
-                                if (calendar && source != null) Text("Показаны только сохранённые данные", color = OnErrorContainerC)
+                                if (source != null) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text("Показаны сохранённые данные", style = MaterialTheme.typography.bodySmall, color = OnErrorContainerC)
+                                }
                                 Row {
-                                    if (calendar) TextButton(onClick = { request++ }) { Text("Повторить", color = ErrorC) }
-                                    TextButton(onClick = onOpenSettings) { Text("Настройки", color = ErrorC) }
+                                    TextButton(onClick = { if (calendar) request++ else vm.sync() }) { Text("Повторить", color = ErrorC) }
+                                    TextButton(onClick = { onOpenSettings("EPOS") }) { Text("Настройки", color = ErrorC) }
                                 }
                             }
                         }
@@ -263,14 +291,19 @@ fun TomorrowScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
                 }
                 if (!calendar && lessons.isEmpty() && ec.isEmpty() && homework.isEmpty() && dayTasks.isEmpty()) {
                     item {
-                        SurfaceCard {
-                            Text(if (snapshot != null) "На этот день пока ничего нет" else "Данных пока нет", style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (snapshot != null) "Уроков, домашки и задач на эту дату нет. Расписание на будущие даты ЭПОС публикует позже."
-                                else "Нажмите «Обновить», чтобы загрузить данные из ЭПОС.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (snapshot != null) {
+                            EmptyState(
+                                icon = Icons.Rounded.EventAvailable,
+                                title = "На этот день пока ничего нет",
+                                text = "Уроков, домашки и задач на эту дату нет. Расписание на будущие даты ЭПОС публикует позже.",
+                            )
+                        } else {
+                            EmptyState(
+                                icon = Icons.Rounded.Refresh,
+                                title = "Данных пока нет",
+                                text = "Загрузи расписание и домашку из ЭПОС — они появятся здесь.",
+                                actionLabel = "Обновить",
+                                onAction = { vm.sync() },
                             )
                         }
                     }
@@ -280,18 +313,14 @@ fun TomorrowScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
             item { SectionTitle(text = "Мои задачи", trailing = if (dayTasks.isNotEmpty()) "${dayTasks.count { !it.done }}/${dayTasks.size}" else null) }
             if (dayTasks.isEmpty()) {
                 item {
-                    Text(
-                        "На этот день задач нет. Нажмите «Задача», чтобы добавить свою.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
+                    EmptyHint(Icons.Rounded.Checklist, "На этот день задач нет. Нажмите «Задача», чтобы добавить свою.")
                 }
             } else {
                 items(dayTasks, key = { it.id }) { t ->
                     TaskRow(task = t, onToggle = { vm.toggleTask(t.id) }, onDelete = { vm.deleteTask(t.id) })
                 }
             }
+        }
         }
 
         ExtendedFloatingActionButton(
@@ -346,6 +375,7 @@ private fun HeaderBlock(
     onRefresh: () -> Unit,
     calendar: Boolean,
     onToggleCalendar: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -357,16 +387,28 @@ private fun HeaderBlock(
         }
         TextButton(onClick = onToggleCalendar) { Text(if (calendar) "Неделя" else "Месяц") }
         if (hasSession) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                IconButton(onClick = onRefresh, enabled = !syncing, modifier = Modifier.size(46.dp)) {
-                    if (syncing) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
-                    } else {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Обновить", tint = MaterialTheme.colorScheme.primary)
-                    }
+            Box(contentAlignment = Alignment.Center) {
+                if (syncing) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
+                } else {
+                    RoundIconButton(
+                        icon = Icons.Rounded.Refresh,
+                        contentDescription = "Обновить",
+                        onClick = onRefresh,
+                        container = MaterialTheme.colorScheme.surface,
+                        tint = MaterialTheme.colorScheme.primary,
+                        outlined = true,
+                    )
                 }
             }
         }
+        RoundIconButton(
+            icon = Icons.Rounded.Settings,
+            contentDescription = "Настройки",
+            onClick = onOpenSettings,
+            container = MaterialTheme.colorScheme.surface,
+            outlined = true,
+        )
     }
 }
 

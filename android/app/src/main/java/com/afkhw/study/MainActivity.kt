@@ -6,13 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
-import com.afkhw.study.ui.AfkhwTheme
-import com.afkhw.study.ui.AppRoot
+import com.afkhw.study.core.ui.AfkhwTheme
+import com.afkhw.study.core.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
-    private val vm: AppViewModel by viewModels()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -21,7 +18,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             AfkhwTheme {
-                AppRoot(vm)
+                AppRoot()
             }
         }
     }

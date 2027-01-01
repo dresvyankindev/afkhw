@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.feature.agent
 
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -76,7 +76,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.afkhw.study.AppViewModel
+import com.afkhw.study.core.ui.Bg
+import com.afkhw.study.core.ui.ErrorC
+import com.afkhw.study.core.ui.HintText
+import com.afkhw.study.core.ui.Surface1
+import com.afkhw.study.core.ui.Surface2
+import com.afkhw.study.core.ui.SurfaceCard
+import com.afkhw.study.core.ui.TertiaryC
+import com.afkhw.study.core.ui.TextMutedC
 import com.afkhw.study.StudyApp
 import com.afkhw.study.books.Textbook
 import com.afkhw.study.books.renderBookPage
@@ -85,7 +92,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TextbookLibrarySheet(vm: AppViewModel, onDismiss: () -> Unit, onAsk: (String) -> Unit) {
+fun TextbookLibrarySheet(vm: AgentViewModel, onDismiss: () -> Unit, onAsk: (String) -> Unit) {
     val books by vm.textbooks.collectAsStateWithLifecycle()
     val progress by vm.bookProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current

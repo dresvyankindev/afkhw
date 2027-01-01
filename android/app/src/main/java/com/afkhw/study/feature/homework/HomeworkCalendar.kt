@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.feature.homework
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.afkhw.study.core.ui.PrimaryC
+import com.afkhw.study.core.ui.SurfaceCard
 import com.afkhw.study.data.Dates
 import com.afkhw.study.data.EposSnapshot
 import com.afkhw.study.data.Homework

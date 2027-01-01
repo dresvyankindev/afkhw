@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.feature.agent
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -73,6 +73,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -98,10 +99,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.afkhw.study.AppViewModel
 import com.afkhw.study.ChatItem
-import com.afkhw.study.VoiceState
 import com.afkhw.study.agent.ChatAttachment
+import com.afkhw.study.core.markdown.LocalBookPageOpener
+import com.afkhw.study.core.markdown.MarkdownContent
+import com.afkhw.study.core.ui.EmptyHint
+import com.afkhw.study.core.ui.ErrorC
+import com.afkhw.study.core.ui.ErrorContainerC
+import com.afkhw.study.core.ui.OnErrorContainerC
+import com.afkhw.study.core.ui.PrimaryC
+import com.afkhw.study.core.ui.PrimaryContainerC
+import com.afkhw.study.core.ui.SecondaryC
+import com.afkhw.study.core.ui.Surface2
+import com.afkhw.study.core.ui.Surface3
+import com.afkhw.study.core.ui.SurfaceCard
+import com.afkhw.study.core.ui.TertiaryC
 import com.afkhw.study.data.Conversation
 import com.afkhw.study.files.FileOpener
 import com.afkhw.study.files.FileTextExtractor
@@ -112,7 +124,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AgentScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
+fun AgentScreen(vm: AgentViewModel, onOpenSettings: (String?) -> Unit) {
     val state by vm.agent.collectAsStateWithLifecycle()
     val settings by vm.settings.collectAsStateWithLifecycle()
     val voice by vm.voiceState.collectAsStateWithLifecycle()
@@ -205,7 +217,7 @@ fun AgentScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
                     item(key = "welcome") {
                         AgentWelcome(
                             ready = ready,
-                            onOpenSettings = onOpenSettings,
+                            onOpenSettings = { onOpenSettings("AI") },
                             onSuggestion = { vm.sendMessage(it) },
                         )
                     }
@@ -296,6 +308,7 @@ fun AgentScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
                         // Прикрепить файл
                         Box(
                             Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .clickable(enabled = canAttach) { runCatching { filePicker.launch(arrayOf("*/*")) } },
@@ -313,6 +326,7 @@ fun AgentScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
                         val micEnabled = voice != VoiceState.Transcribing && (voice == VoiceState.Recording || (!state.busy && !state.attaching))
                         Box(
                             Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(40.dp)
                                 .clip(CircleShape)
                                 .background(if (voice == VoiceState.Recording) ErrorC.copy(alpha = 0.18f) else Color.Transparent)
@@ -346,6 +360,7 @@ fun AgentScreen(vm: AppViewModel, onOpenSettings: () -> Unit) {
                         // Отправить
                         Box(
                             Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(38.dp)
                                 .clip(CircleShape)
                                 .background(if (canSend) MaterialTheme.colorScheme.primary else Surface3)
@@ -444,7 +459,8 @@ private fun HeaderIconButton(
 ) {
     Box(
         Modifier
-            .padding(start = 8.dp)
+            .padding(start = 4.dp)
+            .minimumInteractiveComponentSize()
             .size(40.dp)
             .clip(CircleShape)
             .background(Surface2)
@@ -629,11 +645,7 @@ private fun HistorySheet(
         }
         Spacer(Modifier.height(12.dp))
         if (history.isEmpty()) {
-            Text(
-                "Пока пусто. Напиши агенту — диалог сохранится и появится здесь.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            EmptyHint(Icons.Rounded.History, "Пока пусто. Напиши агенту — диалог сохранится и появится здесь.")
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(history, key = { _, c -> c.id }) { _, c ->

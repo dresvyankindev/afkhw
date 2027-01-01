@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.core.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -69,11 +69,17 @@ private val DarkColors = darkColorScheme(
     scrim = Color(0x99000000),
 )
 
+/**
+ * Один «жирный» вес на всё приложение: заголовки, **жирный** в Markdown, шапки таблиц.
+ * Bold (700) на некоторых шрифтах выглядит полужирным, поэтому берём ExtraBold.
+ */
+val StrongWeight = FontWeight.ExtraBold
+
 private val AppTypography = Typography(
-    headlineMedium = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.2).sp),
-    headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.1).sp),
-    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
-    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = TextStyle(fontSize = 26.sp, fontWeight = StrongWeight, letterSpacing = (-0.2).sp),
+    headlineSmall = TextStyle(fontSize = 22.sp, fontWeight = StrongWeight, letterSpacing = (-0.1).sp),
+    titleLarge = TextStyle(fontSize = 20.sp, fontWeight = StrongWeight),
+    titleMedium = TextStyle(fontSize = 16.sp, fontWeight = StrongWeight),
     titleSmall = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),

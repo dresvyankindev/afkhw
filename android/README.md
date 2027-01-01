@@ -21,8 +21,31 @@
 ```
 app/src/main/java/com/afkhw/study/
   MainActivity.kt            точка входа, edge-to-edge
-  StudyApp.kt                Application + AppContainer (SecureStore, Prefs, StudyRepository, OkHttp, WebTools, DocumentHostImpl, TextbookLibrary)
-  AppViewModel.kt            состояние: синк, задачи, чат, вложения, настройки провайдеров
+  StudyApp.kt                Application + AppContainer (SecureStore, Prefs, StudyRepository, OkHttp, WebTools, DocumentHostImpl, TextbookLibrary, SettingsController, SyncController)
+  core/
+    SyncController.kt        общий запуск синхронизации с ЭПОС, ошибка и итог последнего запуска
+    SettingsController.kt    общие настройки: провайдер ИИ и ключ, Tavily, Deepgram, свои инструкции, автосинхронизация
+    ui/
+      Theme.kt               тёмная палитра Material 3, StrongWeight (ExtraBold) для заголовков и жирного
+      AppRoot.kt             ViewModel'и по фичам (viewModel()), 3 вкладки: Задания · Агент · Оценки, шестерёнка → настройки, нижняя панель прячется при открытой клавиатуре
+      Components.kt          SectionTitle, SurfaceCard, EmptyState, EmptyHint, RoundIconButton (тап-цель ≥ 48dp), Tag, lastSyncLine
+    markdown/MarkdownView.kt отрисовка Markdown: жирный ExtraBold, таблицы с выравниванием и горизонтальной прокруткой, чек-листы, блоки кода с кнопкой «Копировать», кликабельные ссылки (LinkAnnotation); блоки с формулами — в WebView с KaTeX
+  feature/
+    homework/
+      HomeworkViewModel.kt   снимок ЭПОС, синхронизация, вложения ДЗ, личные задачи
+      TomorrowScreen.kt      расписание + ДЗ с вложениями + внеурочка + задачи на день (сегодня…+7), pull-to-refresh, пустые состояния
+      HomeworkCalendar.kt    календарь ДЗ и задач на месяц
+    agent/
+      AgentViewModel.kt      чат, вложения, голосовой ввод (Deepgram), учебники
+      AgentScreen.kt         лента без пузырей у ответов, действия агента — сворачиваемый список, капсульное поле ввода (скрепка, микрофон, круглая кнопка отправки), история диалогов, приветствие с подсказками
+      TextbookLibraryUi.kt   шторка «Учебники» и просмотрщик страницы учебника
+    grades/
+      GradesViewModel.kt     снимок ЭПОС и обновление
+      GradesScreen.kt        оценки по предметам, средний балл, pull-to-refresh, пустое состояние
+    settings/
+      SettingsViewModel.kt   ЭПОС-сессия + настройки
+      SettingsScreen.kt      список разделов со статусом → подэкраны: ЭПОС, ИИ-агент, общение и инструкции, интернет и поиск, голосовой ввод, приватность
+    auth/LoginScreen.kt      WebView для входа через ЕСИА
   data/
     Models.kt                Lesson, Homework, HomeworkAttachment, Mark, EcLesson, DayData, EposSnapshot, TaskItem
     Dates.kt                 YYYY-MM-DD / DD.MM.YYYY, русские дни недели и месяцы
@@ -72,17 +95,6 @@ app/src/main/java/com/afkhw/study/
   work/
     Notifier.kt              канал уведомлений
     SyncWorker.kt            периодическая синхронизация (WorkManager)
-  ui/
-    Theme.kt                 тёмная палитра Material 3
-    AppRoot.kt               нижняя навигация: Завтра · Агент · Оценки · Настройки
-    TomorrowScreen.kt        расписание + ДЗ с вложениями + внеурочка + задачи на день (сегодня…+7)
-    AgentScreen.kt           чат с агентом: лента без пузырей у ответов, действия агента — сворачиваемый список с аргументами и результатом, капсульное поле ввода (скрепка, микрофон, круглая кнопка отправки), вложения, учебники, история диалогов, приветствие с подсказками
-    MarkdownView.kt          отрисовка Markdown: жирный ExtraBold, таблицы с выравниванием и горизонтальной прокруткой, чек-листы, блоки кода с кнопкой «Копировать», кликабельные ссылки (LinkAnnotation); блоки с формулами — в WebView с KaTeX
-    TextbookLibraryUi.kt     шторка «Учебники» (добавить PDF, предмет, смещение нумерации, удалить) и просмотрщик страницы учебника
-    GradesScreen.kt          оценки по предметам, средний балл
-    SettingsScreen.kt        ЭПОС (вход/синк/автосинк), ИИ-провайдер/ключ/модель, свои инструкции агенту, голосовой ввод (ключ Deepgram), интернет и поиск (ключ Tavily), приватность
-    LoginScreen.kt           WebView для входа через ЕСИА
-    Components.kt            общие элементы
 app/src/test/java/...        JVM-тесты (MockWebServer): клиент ЭПОС и вложения, нормализация, OpenAI/Anthropic (включая картинки и картинки из tool-результата),
                              цикл агента, инструменты (в т.ч. веб, документы и учебники), вложения чата, генерация docx/pptx/xlsx, извлечение текста, веб-поиск,
                              история чатов, лента чата (ChatItems), Markdown и таблицы (MarkdownTableTest), LaTeX (MathText/MathHtml), учебники (Textbook/TextbookStore/TextbookFormat), Deepgram (WAV, запрос, ошибки),
@@ -95,7 +107,7 @@ app/src/test/java/...        JVM-тесты (MockWebServer): клиент ЭПО
 
 ```powershell
 # из папки android
-.\gradlew.bat testDebugUnitTest      # юнит-тесты (224 шт.)
+.\gradlew.bat testDebugUnitTest      # юнит-тесты (229 шт.)
 .\gradlew.bat assembleDebug          # APK: app/build/outputs/apk/debug/app-debug.apk
 ```
 

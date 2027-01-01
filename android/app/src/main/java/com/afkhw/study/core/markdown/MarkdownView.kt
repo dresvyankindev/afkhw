@@ -1,4 +1,4 @@
-package com.afkhw.study.ui
+package com.afkhw.study.core.markdown
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.afkhw.study.core.ui.StrongWeight
 import com.afkhw.study.markdown.MarkdownParser
 import com.afkhw.study.markdown.MathHtml
 import com.afkhw.study.markdown.MathText
@@ -85,12 +86,6 @@ import com.afkhw.study.markdown.MdInline
 
 /** Открытие страницы учебника по ссылке afkhw-book://id/страница; задаётся экраном чата. */
 val LocalBookPageOpener = staticCompositionLocalOf<((bookId: String, pdfPage: Int) -> Unit)?> { null }
-
-/**
- * Вес полужирного текста в ответах: ExtraBold (800) заметно жирнее обычного Roboto Bold
- * на тёмном фоне, а на шрифтах без 800 подставляется ближайший жирный (700/900).
- */
-private val StrongWeight = FontWeight.ExtraBold
 
 /**
  * Текст, в котором работают ссылки (http/https/www и [текст](url)), **жирный**, *курсив*.
